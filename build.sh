@@ -12,6 +12,7 @@ mkdir -p src
 if [ -d src/maa/.git ]; then git -C src/maa fetch --depth 50 origin "$REF" && git -C src/maa checkout -q FETCH_HEAD
 else git clone --depth 50 -b "$REF" "$REPO" src/maa; fi
 git -C src/maa submodule update --init --depth 1 src/MaaUtils
+git -C src/maa checkout -q -- . && for p in patches/*.patch; do git -C src/maa apply "/home/afterlight/MAA-nix-labwc/"; done
 cd src/maa
 nix-shell -p python3 cmake ninja --run "
   set -e
@@ -22,5 +23,5 @@ nix-shell -p python3 cmake ninja --run "
   cmake --build build --config RelWithDebInfo -j\$(nproc)
   cmake --install build --config RelWithDebInfo --prefix ../../app
 " 2> >(grep -v "evaluation warning" >&2)
-cp ../cu/libMaa*ControlUnit.so ../../app/
+rm -f ../../app/libMaa*ControlUnit.so; cp ../cu/libMaa*ControlUnit.so ../../app/
 echo "built: $(git rev-parse --short HEAD) -> app/"
