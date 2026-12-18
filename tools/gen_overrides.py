@@ -6,7 +6,7 @@ layer's tasks load, so the copy alone is not enough).
 Output is its own resource layer (OUT/resource/...): load it after YoStarEN with AsstLoadResource(OUT).
 It cannot live inside the YoStarEN pack: a task defined twice in one layer makes MAA reject the file.
 usage: gen_overrides.py APP_DIR OVERRIDES_JSON OUT_DIR      (needs opencv)"""
-import json, pathlib, shutil, sys
+import fnmatch, json, pathlib, shutil, sys
 import cv2
 
 app, spec_path, out = map(pathlib.Path, sys.argv[1:4])
@@ -16,12 +16,16 @@ en_t = app / "resource/global/YoStarEN/resource/template"
 shutil.rmtree(out / "resource", ignore_errors=True)
 # "*": default scale for every template not listed
 default = spec.pop("*", None)
-if default:
+patterns = {k: spec.pop(k) for k in [k for k in spec if "*" in k]}  # e.g. "infrast/B*.png": 0.94
+if default or patterns:
     every = {str(p.relative_to(base_t)) for p in base_t.rglob("*.png")} | {str(p.relative_to(en_t)) for p in en_t.rglob("*.png")}
     every = {r for r in every if not r.startswith("items/")}  # item icons go through item_index.json, not tasks
     for rel in every:
-        if not rel[:-4].endswith(("-pc", "-90")) and rel not in spec:  # never scale our own output
-            spec[rel] = default
+        if rel[:-4].endswith(("-pc", "-90")) or rel in spec:  # never scale our own output
+            continue
+        hit = next((v for k, v in patterns.items() if fnmatch.fnmatch(rel, k)), default)
+        if hit:
+            spec[rel] = hit
 PAD = 16
 renamed, seen_name = {}, {}
 for rel in spec:
@@ -90,6 +94,8 @@ for f in files:
             tasks[name] = merged
 # hand-written task tweaks (overrides.json "_tasks"), applied last
 for name, t in json.loads(spec_path.read_text()).get("_tasks", {}).items():
+    if name.startswith("_"):
+        continue
     base = dict(tasks.get(name) or all_tasks.get(name, {}))
     if t.get("algorithm", "MatchTemplate") != "MatchTemplate":
         for k in ("template", "templThreshold", "method", "maskRange", "colorScales"):
