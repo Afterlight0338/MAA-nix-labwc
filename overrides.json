@@ -1,0 +1,6 @@
+{
+  "_doc": "template path (under resource/template, EN copy preferred) -> scale the EN PC client draws it at, at 1920x1080. tools/gen_overrides.py turns each into <name>-pc.png and adds it to every task using the template.",
+  "*": 0.9,
+  "Battle/Sanity/StageSanityCost.png": 0.92,
+  "Battle/Series/FightSeries-Icon.png": 0.86
+}

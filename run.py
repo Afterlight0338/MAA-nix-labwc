@@ -48,6 +48,8 @@ def main():
     args = sys.argv[1:]
     Asst.load(path=APP, user_dir=HERE / "logs")
     Asst.load(path=APP, incremental_path=APP / "resource" / "global" / "YoStarEN")
+    if (HERE / "overrides" / "resource").is_dir() and not os.environ.get("MAA_NO_OVERRIDES"):  # EN -90 templates etc. (tools/gen_en90.py)
+        Asst._Asst__lib.AsstLoadResource(str(HERE / "overrides").encode())  # Asst.load would reload the base first
     asst = Asst(callback=on_msg)
     asst.set_instance_option(InstanceOptionType.touch_type, "MaaFw")
     Asst.set_connection_extras("MaaFw", {
