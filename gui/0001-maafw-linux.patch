@@ -35,7 +35,7 @@ index aee04d6..4a37620 100644
          ["maafwadb"] = "MaaFwAdb",
          ["maaframeworkadb"] = "MaaFwAdb",
 diff --git a/CoreBridge/MaaCoreBridgeNative.cs b/CoreBridge/MaaCoreBridgeNative.cs
-index 1d9f96d..4e226b5 100644
+index 1d9f96d..7b2eef2 100644
 --- a/CoreBridge/MaaCoreBridgeNative.cs
 +++ b/CoreBridge/MaaCoreBridgeNative.cs
 @@ -274,9 +274,9 @@ public sealed class MaaCoreBridgeNative : IMaaCoreBridge, IMaaCoreBridgeRecovery
@@ -105,6 +105,31 @@ index 1d9f96d..4e226b5 100644
          var muMuExtras = BuildMuMu12ExtrasJson(connectionInfo, extras);
          var setMuMu = await SetConnectionExtrasIfSupportedAsync("MuMuEmulator12", muMuExtras, cancellationToken)
              .ConfigureAwait(false);
+@@ -1798,11 +1832,23 @@ public sealed class MaaCoreBridgeNative : IMaaCoreBridge, IMaaCoreBridgeRecovery
+             return Fail<bool>(CoreErrorCode.ResourceNotFound, $"Client resource directory was not found: {expectedPath}");
+         }
+ 
+-        if (!AsBool(exports.AsstLoadResource(clientResourcePath)))
++        // MaaCore appends resource/ itself (as for the base dir): load the client pack root, not its resource/ dir
++        if (!AsBool(exports.AsstLoadResource(Path.GetDirectoryName(clientResourcePath.TrimEnd(Path.DirectorySeparatorChar))!)))
+         {
+             return Fail<bool>(CoreErrorCode.ResourceLoadFailed, $"AsstLoadResource failed for client resource: {clientResourcePath}");
+         }
+ 
++        // MAA-nix-labwc: extra resource layers on top of the client pack (e.g. the EN PC -pc templates),
++        // colon-separated dirs that each contain resource/.
++        foreach (var extra in (Environment.GetEnvironmentVariable("MAA_EXTRA_RESOURCE") ?? string.Empty)
++                     .Split(':', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
++        {
++            if (Directory.Exists(Path.Combine(extra, "resource")) && !AsBool(exports.AsstLoadResource(extra)))
++            {
++                return Fail<bool>(CoreErrorCode.ResourceLoadFailed, $"AsstLoadResource failed for extra resource: {extra}");
++            }
++        }
++
+         _loadedClientType = resolvedClientType;
+         return CoreResult<bool>.Ok(true);
+     }
 diff --git a/global.json b/global.json
 index 04de772..fa8e68b 100644
 --- a/global.json

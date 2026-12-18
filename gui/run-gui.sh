@@ -8,4 +8,5 @@ for f in "$APP"/*; do
   [ -e "$G/out/$n" ] || ln -s "$f" "$G/out/$n"
 done
 cd "$G/out"
+export MAA_EXTRA_RESOURCE="${MAA_EXTRA_RESOURCE:-$HOME/MAA-nix-labwc/overrides}"   # EN PC -pc templates (tools/gen_overrides.py)
 exec nix-shell "$G/shell.nix" --run "exec dotnet MAAUnified.dll"
