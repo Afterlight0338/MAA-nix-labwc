@@ -1,0 +1,6 @@
+app/
+src/
+maa.conf
+labwc/sockets
+__pycache__/
+logs/

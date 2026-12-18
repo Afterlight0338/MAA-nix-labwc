@@ -1,0 +1,8 @@
+[
+  ["StartUp",  {"client_type": "YoStarEN", "start_game_enabled": false}],
+  ["Fight",    {"stage": "", "medicine": 0, "stone": 0, "server": "US", "client_type": "YoStarEN"}],
+  ["Recruit",  {"select": [4], "confirm": [3, 4], "times": 4, "set_time": true, "expedite": false, "server": "US"}],
+  ["Infrast",  {"facility": ["Mfg", "Trade", "Power", "Control", "Reception", "Office", "Dorm"], "drones": "Money", "dorm_trust_enabled": true}],
+  ["Mall",     {"shopping": true, "credit_fight": false}],
+  ["Award",    {"award": true, "mail": true}]
+]

@@ -1,0 +1,8 @@
+# Copy to maa.conf and edit. Sourced by game.sh.
+# Proton prefix of your Arknights Steam shortcut (steamapps/compatdata/<shortcut id>)
+AK_PREFIX="$HOME/.local/share/Steam/steamapps/compatdata/CHANGE_ME"
+PROTON="$HOME/.local/share/Steam/compatibilitytools.d/GE-Proton11-16-x86_64"  # "Proton-GE Latest" asks for tool 4185400, which umu resolves to the arm64 runtime
+# Linux path of the game (the Yostar launcher installs it next to itself)
+AK_EXE="$HOME/arknights/YostarGames/Arknights_EN/Arknights.exe"
+# Hidden desktop size, 16:9 only, never changed while running
+SIZE=1920x1080
