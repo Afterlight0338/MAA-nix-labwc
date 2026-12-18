@@ -1,0 +1,71 @@
+diff --git a/src/MaaCore/Vision/Matcher.cpp b/src/MaaCore/Vision/Matcher.cpp
+index eb60590a..cc55c961 100644
+--- a/src/MaaCore/Vision/Matcher.cpp
++++ b/src/MaaCore/Vision/Matcher.cpp
+@@ -10,6 +10,17 @@
+ #include "Utils/Logger.hpp"
+ #include "Utils/StringMisc.hpp"
+ 
++namespace
++{
++// MAA-nix-labwc: "X-pc.png" is a scaled copy of "X.png" for the EN PC client (tools/gen_overrides.py).
++// Report the original name so code that keys on template names (smileys, items, ...) keeps working.
++inline std::string pc_alias(const std::string& name)
++{
++    const auto pos = name.rfind("-pc.");
++    return pos == std::string::npos ? name : name.substr(0, pos) + name.substr(pos + 3);
++}
++}
++
+ using namespace asst;
+ 
+ Matcher::ResultOpt Matcher::analyze() const
+@@ -87,7 +98,7 @@ Matcher::ResultOpt Matcher::analyze() const
+         // FIXME: 老接口太难重构了，先弄个这玩意兼容下，后续慢慢全删掉
+         m_result.rect = rect;
+         m_result.score = max_val;
+-        m_result.templ_name = templ_name;
++        m_result.templ_name = pc_alias(templ_name);
+         return m_result;
+     }
+ 
+diff --git a/src/MaaCore/Vision/MultiMatcher.cpp b/src/MaaCore/Vision/MultiMatcher.cpp
+index 1f400e69..05b99af8 100644
+--- a/src/MaaCore/Vision/MultiMatcher.cpp
++++ b/src/MaaCore/Vision/MultiMatcher.cpp
+@@ -10,6 +10,17 @@
+ #include "Utils/Logger.hpp"
+ #include "Vision/Matcher.h"
+ 
++namespace
++{
++// MAA-nix-labwc: "X-pc.png" is a scaled copy of "X.png" for the EN PC client (tools/gen_overrides.py).
++// Report the original name so code that keys on template names (smileys, items, ...) keeps working.
++inline std::string pc_alias(const std::string& name)
++{
++    const auto pos = name.rfind("-pc.");
++    return pos == std::string::npos ? name : name.substr(0, pos) + name.substr(pos + 3);
++}
++}
++
+ using namespace asst;
+ 
+ MultiMatcher::ResultsVecOpt MultiMatcher::analyze() const
+@@ -48,7 +59,7 @@ MultiMatcher::ResultsVecOpt MultiMatcher::analyze() const
+                     if (iter.score < value) {
+                         iter.rect = rect;
+                         iter.score = value;
+-                        iter.templ_name = templ_name;
++                        iter.templ_name = pc_alias(templ_name);
+                     } // else 这个点就放弃了
+                     need_push = false;
+                     break;
+@@ -57,7 +68,7 @@ MultiMatcher::ResultsVecOpt MultiMatcher::analyze() const
+                     Result tmp;
+                     tmp.rect = rect;
+                     tmp.score = value;
+-                    tmp.templ_name = templ_name;
++                    tmp.templ_name = pc_alias(templ_name);
+                     results.emplace_back(std::move(tmp));
+                 }
+             }

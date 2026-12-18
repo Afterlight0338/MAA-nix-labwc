@@ -3,12 +3,14 @@
 For each template in overrides.json write a scaled copy <name>-pc.png into OUT/resource/template and
 re-declare every task that uses the template with the copy appended (MAA binds template files when a
 layer's tasks load, so the copy alone is not enough).
+Output is its own resource layer (OUT/resource/...): load it after YoStarEN with AsstLoadResource(OUT).
+It cannot live inside the YoStarEN pack: a task defined twice in one layer makes MAA reject the file.
 usage: gen_overrides.py APP_DIR OVERRIDES_JSON OUT_DIR      (needs opencv)"""
 import json, pathlib, shutil, sys
 import cv2
 
 app, spec_path, out = map(pathlib.Path, sys.argv[1:4])
-spec = {k: v for k, v in json.loads(spec_path.read_text()).items() if not k.startswith("_")}
+spec = {k: v for k, v in json.loads(spec_path.read_text()).items() if not k.startswith("_")}  # "_doc", "_tasks"
 base_t = app / "resource/template"
 en_t = app / "resource/global/YoStarEN/resource/template"
 shutil.rmtree(out / "resource", ignore_errors=True)
@@ -18,8 +20,9 @@ if default:
     every = {str(p.relative_to(base_t)) for p in base_t.rglob("*.png")} | {str(p.relative_to(en_t)) for p in en_t.rglob("*.png")}
     every = {r for r in every if not r.startswith("items/")}  # item icons go through item_index.json, not tasks
     for rel in every:
-        if not rel[:-4].endswith(("-pc", "-90")) and rel not in spec:
+        if not rel[:-4].endswith(("-pc", "-90")) and rel not in spec:  # never scale our own output
             spec[rel] = default
+PAD = 16
 renamed, seen_name = {}, {}
 for rel in spec:
     n = rel.split("/")[-1]
@@ -73,7 +76,25 @@ for f in files:
                 v = merged.get(k)
                 if isinstance(v, list) and len(v) == len(mtpl):
                     merged[k] = v + [v[i] for i, _ in extra]
+            roi = merged.get("roi")
+            if extra and isinstance(roi, list) and len(roi) == 4:  # smaller UI shifts edges a little: widen the search
+                # the smaller UI shrinks toward the screen centre: search the union of the original roi and
+                # the roi shrunk the same way, plus a margin
+                x, y, w, h = roi
+                sc = 0.9  # the common scale; per-template exceptions are close enough for the search area
+                cx, cy = 640, 360
+                sx, sy = cx + sc * (x - cx), cy + sc * (y - cy)
+                x0 = int(max(0, min(x, sx) - PAD)); y0 = int(max(0, min(y, sy) - PAD))
+                x1 = int(min(1280, max(x + w, sx + sc * w) + PAD)); y1 = int(min(720, max(y + h, sy + sc * h) + PAD))
+                merged["roi"] = [x0, y0, x1 - x0, y1 - y0]
             tasks[name] = merged
+# hand-written task tweaks (overrides.json "_tasks"), applied last
+for name, t in json.loads(spec_path.read_text()).get("_tasks", {}).items():
+    base = dict(tasks.get(name) or all_tasks.get(name, {}))
+    if t.get("algorithm", "MatchTemplate") != "MatchTemplate":
+        for k in ("template", "templThreshold", "method", "maskRange", "colorScales"):
+            base.pop(k, None)
+    tasks[name] = {**base, **t}
 tdir = out / "resource/tasks"
 tdir.mkdir(parents=True, exist_ok=True)
 (tdir / "pc-overrides.json").write_text(json.dumps(tasks, ensure_ascii=False, indent=4), encoding="utf-8")

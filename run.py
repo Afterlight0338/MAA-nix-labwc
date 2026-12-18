@@ -22,7 +22,7 @@ QUIET = {Message.SubTaskStart, Message.SubTaskCompleted, Message.SubTaskExtraInf
 def on_msg(msg, details, _arg):
     m = Message(msg)
     d = json.loads(details.decode("utf-8"))
-    if m in (Message.TaskChainError, Message.SubTaskError):
+    if m == Message.TaskChainError:  # SubTaskErrors are retries MAA recovers from
         failed.append(d.get("taskchain"))
     if m in QUIET and m != Message.SubTaskExtraInfo:
         return
@@ -48,8 +48,9 @@ def main():
     args = sys.argv[1:]
     Asst.load(path=APP, user_dir=HERE / "logs")
     Asst.load(path=APP, incremental_path=APP / "resource" / "global" / "YoStarEN")
-    if (HERE / "overrides" / "resource").is_dir() and not os.environ.get("MAA_NO_OVERRIDES"):  # EN -90 templates etc. (tools/gen_en90.py)
-        Asst._Asst__lib.AsstLoadResource(str(HERE / "overrides").encode())  # Asst.load would reload the base first
+    # scaled -pc templates for the EN PC client (tools/gen_overrides.py); Asst.load would reload the base first
+    if (HERE / "overrides" / "resource").is_dir() and not os.environ.get("MAA_NO_OVERRIDES"):
+        Asst._Asst__lib.AsstLoadResource(str(HERE / "overrides").encode())
     asst = Asst(callback=on_msg)
     asst.set_instance_option(InstanceOptionType.touch_type, "MaaFw")
     Asst.set_connection_extras("MaaFw", {

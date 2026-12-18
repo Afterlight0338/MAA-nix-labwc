@@ -24,4 +24,5 @@ nix-shell -p python3 cmake ninja --run "
   cmake --install build --config RelWithDebInfo --prefix ../../app
 " 2> >(grep -v "evaluation warning" >&2)
 rm -f ../../app/libMaa*ControlUnit.so; cp ../cu/libMaa*ControlUnit.so ../../app/
+nix-shell -p "python3.withPackages(p: [p.opencv4])" --run "python3 -I ../../tools/gen_overrides.py ../../app ../../overrides.json ../../overrides" 2> >(grep -v "evaluation warning\\|libpng warning" >&2) | cut -c1-120
 echo "built: $(git rev-parse --short HEAD) -> app/"
