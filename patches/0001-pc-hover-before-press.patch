@@ -29,14 +29,14 @@ index f17c710c..2b9223b7 100644
      if (!m_unit_handle->touch_down(0, x1, y1, 1)) {
          LogError << "touch_down failed at swipe start point";
 diff --git a/src/MaaCore/Controller/MaaFwController.h b/src/MaaCore/Controller/MaaFwController.h
-index d8bd3168..3bb2902b 100644
+index d8bd3168..eb6a90e4 100644
 --- a/src/MaaCore/Controller/MaaFwController.h
 +++ b/src/MaaCore/Controller/MaaFwController.h
 @@ -95,6 +95,7 @@ private:
      std::string m_library_name;
      int m_esc_keycode = 0;
      bool m_target_is_pc = false;
-+    static constexpr int PcHoverMs = 50;
++    static constexpr int PcHoverMs = 150;
      std::string m_uuid;
      std::pair<int, int> m_screen_size = { 0, 0 };
      bool m_main_screen_recognition = false;

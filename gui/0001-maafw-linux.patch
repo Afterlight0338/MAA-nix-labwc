@@ -1,0 +1,120 @@
+diff --git a/App/ViewModels/Settings/SettingsOptionCatalog.cs b/App/ViewModels/Settings/SettingsOptionCatalog.cs
+index 5c07ffd..9218331 100644
+--- a/App/ViewModels/Settings/SettingsOptionCatalog.cs
++++ b/App/ViewModels/Settings/SettingsOptionCatalog.cs
+@@ -57,6 +57,7 @@ internal static class SettingsOptionCatalog
+         new("Nox", "StartUp.Option.ConnectConfig.Nox", "Nox"),
+         new("XYAZ", "StartUp.Option.ConnectConfig.XYAZ", "MEmu"),
+         new("PC", "StartUp.Option.ConnectConfig.PC", "PC Client"),
++        new("MaaFwLinux", "StartUp.Option.ConnectConfig.MaaFwLinux", "MaaFw (Linux PC / labwc)"),
+         new("WSA", "StartUp.Option.ConnectConfig.WSA", "Old version of WSA"),
+         new("Compatible", "StartUp.Option.ConnectConfig.Compatible", "Compatible Mode"),
+         new("SecondResolution", "StartUp.Option.ConnectConfig.SecondResolution", "2nd Resolution"),
+diff --git a/App/ViewModels/TaskQueue/StartUpTaskModuleViewModel.cs b/App/ViewModels/TaskQueue/StartUpTaskModuleViewModel.cs
+index 7e7ccf9..f606df1 100644
+--- a/App/ViewModels/TaskQueue/StartUpTaskModuleViewModel.cs
++++ b/App/ViewModels/TaskQueue/StartUpTaskModuleViewModel.cs
+@@ -29,6 +29,7 @@ public sealed class StartUpTaskModuleViewModel : TypedTaskModuleViewModelBase<St
+         ("Nox", "StartUp.Option.ConnectConfig.Nox", "Nox"),
+         ("XYAZ", "StartUp.Option.ConnectConfig.XYAZ", "MEmu"),
+         ("PC", "StartUp.Option.ConnectConfig.PC", "PC Client"),
++        ("MaaFwLinux", "StartUp.Option.ConnectConfig.MaaFwLinux", "MaaFw (Linux PC / labwc)"),
+         ("WSA", "StartUp.Option.ConnectConfig.WSA", "Old version of WSA"),
+         ("Compatible", "StartUp.Option.ConnectConfig.Compatible", "Compatible Mode"),
+         ("SecondResolution", "StartUp.Option.ConnectConfig.SecondResolution", "2nd Resolution"),
+diff --git a/Application/Configuration/LegacyConfigValueMappings.cs b/Application/Configuration/LegacyConfigValueMappings.cs
+index aee04d6..4a37620 100644
+--- a/Application/Configuration/LegacyConfigValueMappings.cs
++++ b/Application/Configuration/LegacyConfigValueMappings.cs
+@@ -69,6 +69,7 @@ internal static class LegacyConfigValueMappings
+         ["minitouch"] = "minitouch",
+         ["adb"] = "adb",
+         ["adbinput"] = "adb",
++        ["maafw"] = "MaaFw",
+         ["maaframework"] = "MaaFwAdb",
+         ["maafwadb"] = "MaaFwAdb",
+         ["maaframeworkadb"] = "MaaFwAdb",
+diff --git a/CoreBridge/MaaCoreBridgeNative.cs b/CoreBridge/MaaCoreBridgeNative.cs
+index 1d9f96d..4e226b5 100644
+--- a/CoreBridge/MaaCoreBridgeNative.cs
++++ b/CoreBridge/MaaCoreBridgeNative.cs
+@@ -274,9 +274,9 @@ public sealed class MaaCoreBridgeNative : IMaaCoreBridge, IMaaCoreBridgeRecovery
+ 
+                     var asyncCallId = exports.AsstAsyncConnect(
+                         handle,
+-                        connectionInfo.AdbPath ?? string.Empty,
+-                        connectionInfo.Address,
+-                        connectionInfo.ConnectConfig,
++                        IsMaaFwLinux(connectionInfo) ? "N/A" : connectionInfo.AdbPath ?? string.Empty,
++                        IsMaaFwLinux(connectionInfo) ? "N/A" : connectionInfo.Address,
++                        IsMaaFwLinux(connectionInfo) ? "N/A" : connectionInfo.ConnectConfig,
+                         block: 0);
+                     if (asyncCallId <= 0)
+                     {
+@@ -573,12 +573,40 @@ public sealed class MaaCoreBridgeNative : IMaaCoreBridge, IMaaCoreBridgeRecovery
+             cancellationToken).ConfigureAwait(false);
+     }
+ 
++    private static bool IsMaaFwLinux(CoreConnectionInfo info)
++        => string.Equals(info.ConnectConfig, "MaaFwLinux", StringComparison.OrdinalIgnoreCase);
++
++    // Socket: env MAA_WLR_SOCKET, else $XDG_RUNTIME_DIR/wayland-maa (symlinks resolved).
++    private static string BuildMaaFwLinuxExtrasJson()
++    {
++        var socket = Environment.GetEnvironmentVariable("MAA_WLR_SOCKET");
++        if (string.IsNullOrWhiteSpace(socket))
++        {
++            socket = Path.Combine(Environment.GetEnvironmentVariable("XDG_RUNTIME_DIR") ?? "/run/user/1000", "wayland-maa");
++        }
++
++        socket = Path.GetFullPath(socket);
++        socket = new FileInfo(socket).ResolveLinkTarget(true)?.FullName ?? socket;
++        return JsonSerializer.Serialize(new Dictionary<string, object?>
++        {
++            ["control_unit"] = "MaaLinuxControlUnit",
++            ["target_is_pc"] = true,
++            ["screencap_method"] = 1,
++            ["input_method"] = 1,
++            ["wlr_socket_path"] = socket,
++        });
++    }
++
+     private async Task<CoreResult<bool>> PrepareConnectionAsync(
+         CoreConnectionInfo connectionInfo,
+         CancellationToken cancellationToken)
+     {
+         var extras = connectionInfo.Extras ?? CoreConnectionExtras.Empty;
+         var options = BuildConnectionInstanceOptions(connectionInfo, extras);
++        if (IsMaaFwLinux(connectionInfo))
++        {
++            options = options with { TouchMode = "MaaFw" };
++        }
+         if (!options.IsEmpty)
+         {
+             var apply = await ApplyInstanceOptionsAsync(options, cancellationToken).ConfigureAwait(false);
+@@ -588,6 +616,12 @@ public sealed class MaaCoreBridgeNative : IMaaCoreBridge, IMaaCoreBridgeRecovery
+             }
+         }
+ 
++        if (IsMaaFwLinux(connectionInfo))
++        {
++            var set = await SetConnectionExtrasAsync("MaaFw", BuildMaaFwLinuxExtrasJson(), cancellationToken).ConfigureAwait(false);
++            return set;
++        }
++
+         var muMuExtras = BuildMuMu12ExtrasJson(connectionInfo, extras);
+         var setMuMu = await SetConnectionExtrasIfSupportedAsync("MuMuEmulator12", muMuExtras, cancellationToken)
+             .ConfigureAwait(false);
+diff --git a/global.json b/global.json
+index 04de772..fa8e68b 100644
+--- a/global.json
++++ b/global.json
+@@ -1,7 +1,7 @@
+ {
+   "sdk": {
+     "version": "10.0.201",
+-    "rollForward": "disable",
++    "rollForward": "latestMajor",
+     "allowPrerelease": false
+   }
+ }

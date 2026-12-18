@@ -4,3 +4,5 @@ maa.conf
 labwc/sockets
 __pycache__/
 logs/
+gui/MaaUnified/
+gui/out/
